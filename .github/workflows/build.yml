@@ -1,5 +1,7 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on:
+  push:
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,15 +18,18 @@ jobs:
         run: |
           unzip -o sha-pos-source.zip -d app-src
           cd app-src
-          if [ ! -f package.json ]; then cd */; fi
-          rm -f package-lock.json
-          npm install --legacy-peer-deps --no-audit --no-fund
-          npm run build || true
-          npx cap sync android || npx cap add android
+          if [ ! -f package.json ]; then cd "$(ls -d */ | head -n 1)"; fi
+          pwd
+          ls -la
+          rm -f package-lock.json yarn.lock
+          corepack enable
+          yarn install
+          yarn build
+          npx cap sync android
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Sha-pos-APK
-          path: "**/app-debug.apk"
+          name: app-debug
+          path: app-src/**/android/app/build/outputs/apk/debug/app-debug.apk
