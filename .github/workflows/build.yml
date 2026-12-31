@@ -17,7 +17,7 @@ jobs:
           unzip -o sha-pos-source.zip -d app-src
           cd app-src
           if [ ! -f package.json ]; then cd */; fi
-          ls -la
+          rm -f package-lock.json
           npm install
           npm run build || true
           npx cap sync android || npx cap add android
