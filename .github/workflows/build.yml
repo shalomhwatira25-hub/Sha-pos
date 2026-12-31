@@ -23,7 +23,7 @@ jobs:
           ls -la
           rm -f package-lock.json yarn.lock
           corepack enable
-          yarn add @0.21.3 --ignore-ingines
+          yarn add @zxing/library@0.21.3
           yarn build
           npx cap sync android
           cd android
