@@ -24,6 +24,7 @@ jobs:
           rm -f package-lock.json yarn.lock
           corepack enable
           yarn add @zxing/library@0.21.3
+          cat vite.config.*
           yarn build
           sed -i s/dist.capacitor/dist/ capacitor.config.*
           npx cap sync android
