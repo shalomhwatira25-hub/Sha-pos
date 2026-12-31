@@ -25,6 +25,7 @@ jobs:
           corepack enable
           yarn add @zxing/library@0.21.3
           yarn build
+          sed -i s/dist.capacitor/dist/ capacitor.config.*
           npx cap sync android
           cd android
           chmod +x gradlew
