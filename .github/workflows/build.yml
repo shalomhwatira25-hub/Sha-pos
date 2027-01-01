@@ -18,7 +18,7 @@ jobs:
           python3 - << 'PY'
           import glob,os,json,re
           for f in glob.glob('vite.config.*'):
-           open(f,'w').write("\n".join(l for l in open(f).read().splitlines() if 'netlify' not in l.lower() and 'cloudflare' not in l.lower()))
+           s=open(f).read();open(f,'w').write("\n".join(l for l in s.splitlines() if 'netlify' not in l.lower() and 'cloudflare' not in l.lower()))
           for f in glob.glob('capacitor.config.*'): os.remove(f)
           open('capacitor.config.json','w').write(json.dumps({"appId":"com.shapos.app","appName":"Sha POS","webDir":"www"}))
           for f in glob.glob('src/**/*.css',recursive=True):
