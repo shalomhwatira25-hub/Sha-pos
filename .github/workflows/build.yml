@@ -26,14 +26,22 @@ jobs:
           set -e
           unzip -o sha-pos-source.zip
           ls -la
+          echo "=== CAPACITOR CONFIG ==="
+          cat capacitor.config.* 2>/dev/null || true
           python3 - << 'PY'
-          import glob
+          import glob, re
           for f in glob.glob('vite.config.*'):
               lines = open(f).read().splitlines()
               lines = [l for l in lines if 'netlify' not in l.lower() and 'cloudflare' not in l.lower()]
               open(f, 'w').write("\n".join(lines))
+          for f in glob.glob('capacitor.config.*'):
+              s = open(f).read()
+              s = re.sub(r"path\s*:\s*['\"][^'\"]*['\"]\s*,?", "", s)
+              open(f, 'w').write(s)
+              print("=== PATCHED CAPACITOR CONFIG ===")
+              print(s)
           PY
-          rm -rf node_modules package-lock.json .netlify
+          rm -rf node_modules package-lock.json .netlify android
           npm install --legacy-peer-deps
           npm install @zxing/library @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest --legacy-peer-deps
           npm run build
@@ -60,17 +68,22 @@ jobs:
           mkdir -p dist/capacitor
           cp -r www/* dist/capacitor/
           test -f dist/capacitor/index.html
-          if [ ! -f android/gradlew ]; then rm -rf android; npx cap add android; fi
+          npx cap add android
           npx cap sync android
+          echo "=== FIND GRADLEW ==="
+          find . -name gradlew -not -path "./node_modules/*"
           ls -la android
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          cd android
+          GRADLEW=$(find . -name gradlew -not -path "./node_modules/*" | head -n 1)
+          test -n "$GRADLEW"
+          cd "$(dirname "$GRADLEW")"
+          pwd
+          ls -la
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
-          ls -la app/build/outputs/apk/debug/
+          find . -name "*.apk" -path "*outputs*"
 
       - uses: actions/upload-artifact@v4
         with:
           name: sha-pos-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: "**/outputs/apk/debug/app-debug.apk"
           if-no-files-found: error
