@@ -30,11 +30,12 @@ jobs:
           npm install @zxing/library --legacy-peer-deps
           npm run build
           ls -la
-          mkdir -p www
-          if [ -d dist ]; then cp -r dist/* www/; fi
-          if [ -d dist/client ]; then cp -r dist/client/* www/; fi
+          mkdir -p www dist/capacitor
+          if [ -d dist/client ]; then cp -r dist/client/* www/; elif [ -d dist ]; then cp -r dist/* www/; fi
           if [ -d build ]; then cp -r build/* www/; fi
+          cp -r www/* dist/capacitor/
           ls -la www
+          ls -la dist/capacitor
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
           cd android
@@ -46,3 +47,4 @@ jobs:
         with:
           name: sha-pos-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+        
