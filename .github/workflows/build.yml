@@ -66,9 +66,13 @@ jobs:
           npm run build
           mkdir -p www
           cp -r dist/client/* www/
-          MAIN_JS=$(ls www/assets/main-*.js | head -n 1 | sed 's|www/||')
-          MAIN_CSS=$(ls www/assets/index-*.css 2>/dev/null | head -n 1 | sed 's|www/||' || true)
+          echo "=== JS FILES WITH getElementById ==="
+          grep -l "getElementById" www/assets/*.js || true
           ls -la www/assets
+          MAIN_JS=$(grep -l "getElementById" www/assets/*.js | head -n 1 | sed 's|www/||')
+          if [ -z "$MAIN_JS" ]; then MAIN_JS=$(ls www/assets/main-*.js | head -n 1 | sed 's|www/||'); fi
+          MAIN_CSS=$(ls www/assets/*.css 2>/dev/null | head -n 1 | sed 's|www/||' || true)
+          echo "USING MAIN_JS=$MAIN_JS MAIN_CSS=$MAIN_CSS"
           cat > www/index.html << HTML
           <!doctype html>
           <html lang="en">
@@ -84,11 +88,17 @@ jobs:
           window.onunhandledrejection = function(e) {
             document.body.innerHTML = '<pre style="white-space:pre-wrap;padding:20px;color:red;font-size:16px">PROMISE ERROR: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason) + '</pre>';
           };
+          setTimeout(function() {
+            var r = document.getElementById('root');
+            if (r && r.textContent.indexOf('Loading SHA POS') !== -1) {
+              r.innerHTML = '<pre style="white-space:pre-wrap;padding:20px;color:orange;font-size:16px">JS DID NOT START\nScript: /$MAIN_JS</pre>';
+            }
+          }, 6000);
           </script>
           </head>
           <body>
           <div id="root"><h2 style="padding:20px">Loading SHA POS...</h2></div>
-          <script type="module" src="/$MAIN_JS"></script>
+          <script type="module" src="/$MAIN_JS" onerror="document.body.innerHTML='<pre style=padding:20px;color:red>SCRIPT LOAD FAILED /$MAIN_JS</pre>'"></script>
           </body>
           </html>
           HTML
