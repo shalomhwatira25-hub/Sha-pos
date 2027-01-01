@@ -27,10 +27,12 @@ jobs:
           ls -la
           rm -rf node_modules package-lock.json
           npm install --legacy-peer-deps
+          npm install @zxing/library --legacy-peer-deps
           npm run build
           ls -la
           mkdir -p www
           if [ -d dist ]; then cp -r dist/* www/; fi
+          if [ -d dist/client ]; then cp -r dist/client/* www/; fi
           if [ -d build ]; then cp -r build/* www/; fi
           ls -la www
           if [ ! -d android ]; then npx cap add android; fi
