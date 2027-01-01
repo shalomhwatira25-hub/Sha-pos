@@ -26,17 +26,14 @@ jobs:
           set -e
           unzip -o sha-pos-source.zip
           ls -la
+          cat src/client.* src/router.* 2>/dev/null || true
           python3 - << 'PY'
-          import glob, re
+          import glob
           for f in glob.glob('vite.config.*'):
               lines = open(f).read().splitlines()
               lines = [l for l in lines if 'netlify' not in l.lower() and 'cloudflare' not in l.lower()]
               s = "\n".join(lines)
-              if 'spa' not in s:
-                  s = re.sub(r'tanstackStart\(\s*\)', "tanstackStart({ spa: { enabled: true } })", s)
-                  s = re.sub(r'tanstackStart\(\s*\{', "tanstackStart({ spa: { enabled: true },", s)
               open(f, 'w').write(s)
-              print("=== PATCHED CONFIG ===")
               print(s)
           PY
           rm -rf node_modules package-lock.json .netlify
@@ -44,11 +41,29 @@ jobs:
           npm install @zxing/library @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest --legacy-peer-deps
           npm run build
           echo "=== BUILD OUTPUT ==="
-          find dist build -maxdepth 3 -type f 2>/dev/null | head -n 100 || true
+          find dist -maxdepth 3 -type f | head -n 100
           mkdir -p www
-          if [ -d dist/client ]; then cp -r dist/client/* www/; elif [ -d dist ]; then cp -r dist/* www/; fi
-          if [ -f www/_shell.html ]; then cp www/_shell.html www/index.html; fi
-          if [ ! -f www/index.html ]; then HTML_FILE=$(find www dist -name "*.html" 2>/dev/null | head -n 1); echo "Found HTML: $HTML_FILE"; if [ -n "$HTML_FILE" ]; then cp "$HTML_FILE" www/index.html; fi; fi
+          cp -r dist/client/* www/
+          MAIN_JS=$(ls www/assets/main-*.js | head -n 1 | sed 's|www/||')
+          MAIN_CSS=$(ls www/assets/index-*.css 2>/dev/null | head -n 1 | sed 's|www/||' || true)
+          echo "MAIN_JS=$MAIN_JS MAIN_CSS=$MAIN_CSS"
+          cat > www/index.html << HTML
+          <!doctype html>
+          <html lang="en">
+          <head>
+          <meta charset="UTF-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+          <title>Sha POS</title>
+          <link rel="manifest" href="/manifest.webmanifest" />
+          <link rel="stylesheet" href="/$MAIN_CSS" />
+          </head>
+          <body>
+          <div id="root"></div>
+          <script type="module" src="/$MAIN_JS"></script>
+          </body>
+          </html>
+          HTML
+          cat www/index.html
           mkdir -p dist/capacitor
           cp -r www/* dist/capacitor/
           ls -la dist/capacitor
