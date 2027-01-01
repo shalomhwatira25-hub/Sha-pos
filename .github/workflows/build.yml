@@ -26,19 +26,20 @@ jobs:
           set -e
           unzip -o sha-pos-source.zip
           ls -la
-          echo "=== VITE CONFIG BEFORE ==="
-          cat vite.config.* 2>/dev/null || true
           python3 - << 'PY'
           import glob, re
           for f in glob.glob('vite.config.*'):
-              s = open(f).read()
+              lines = open(f).read().splitlines()
+              lines = [l for l in lines if 'netlify' not in l.lower() and 'cloudflare' not in l.lower()]
+              s = "\n".join(lines)
               if 'spa' not in s:
                   s = re.sub(r'tanstackStart\(\s*\)', "tanstackStart({ spa: { enabled: true } })", s)
                   s = re.sub(r'tanstackStart\(\s*\{', "tanstackStart({ spa: { enabled: true },", s)
-                  open(f, 'w').write(s)
-              print(open(f).read())
+              open(f, 'w').write(s)
+              print("=== PATCHED CONFIG ===")
+              print(s)
           PY
-          rm -rf node_modules package-lock.json
+          rm -rf node_modules package-lock.json .netlify
           npm install --legacy-peer-deps
           npm install @zxing/library @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest --legacy-peer-deps
           npm run build
@@ -50,7 +51,6 @@ jobs:
           if [ ! -f www/index.html ]; then HTML_FILE=$(find www dist -name "*.html" 2>/dev/null | head -n 1); echo "Found HTML: $HTML_FILE"; if [ -n "$HTML_FILE" ]; then cp "$HTML_FILE" www/index.html; fi; fi
           mkdir -p dist/capacitor
           cp -r www/* dist/capacitor/
-          echo "=== CAPACITOR FOLDER ==="
           ls -la dist/capacitor
           test -f dist/capacitor/index.html
           if [ ! -d android ]; then npx cap add android; fi
