@@ -1,0 +1,73 @@
+<script>
+var db,role="",cart=[],pay="Cash USD";
+try{db=JSON.parse(localStorage.getItem("shapos1"))}catch(e){}
+if(!db||!db.shops){db={shop:0,rate:36,owner:"1234",cashier:"1111",shops:[
+{name:"Shop 1",phone:"",products:[],sales:[],expenses:[],debts:[],cashups:[]},
+{name:"Shop 2",phone:"",products:[],sales:[],expenses:[],debts:[],cashups:[]}
+]}}
+function S(){return db.shops[db.shop]}
+function save(){localStorage.setItem("shapos1",JSON.stringify(db))}
+function $(i){return document.getElementById(i)}
+function money(n){return "$"+Number(n||0).toFixed(2)}
+function today(){return new Date().toISOString().slice(0,10)}
+function toast(m){var t=$("toast");t.innerHTML=m;t.style.display="block";setTimeout(function(){t.style.display="none"},2200)}
+function login(){var p=$("pin").value;
+if(p==db.owner)role="Owner";else if(p==db.cashier)role="Cashier";else{alert("Wrong PIN");return}
+$("login").style.display="none";draw();show("pDash")}
+function lock(){role="";$("pin").value="";$("login").style.display="flex"}
+function setShop(v){db.shop=Number(v);cart=[];save();draw()}
+function show(id){var p=document.querySelectorAll(".page");for(var i=0;i<p.length;i++)p[i].className="page";
+$(id).className="page on";window.scrollTo(0,0)}
+function menu(){var m=[["pDash","Home"],["pSell","Sell"],["pStock","Stock"],["pExp","Expenses"],["pCash","Cash-up"],["pDebt","Debts"],["pRep","Reports"],["pSet","Settings"]];
+if(role=="Cashier")m=[["pSell","Sell"],["pDebt","Debts"]];
+var h="";for(var i=0;i<m.length;i++)h+='<button onclick="show(&quot;'+m[i][0]+'&quot;)">'+m[i][1]+'</button>';
+h+='<button onclick="lock()">Lock</button>';$("menu").innerHTML=h}
+function sumSales(day){var a=0,z=0,pr=0,s=S().sales;
+for(var i=0;i<s.length;i++){if(!day||s[i].date==day){if(s[i].pay=="Cash ZiG")z+=s[i].total;else a+=s[i].total;pr+=s[i].profit}}
+return{usd:a,zig:z,profit:pr}}
+function draw(){menu();$("hd").innerHTML=S().name+" | "+role+" | "+today();
+var h="";for(var i=0;i<db.shops.length;i++)h+='<option value="'+i+'"'+(i==db.shop?" selected":"")+'>'+db.shops[i].name+'</option>';
+$("shopSel").innerHTML=h;dash();sell();stock();expenses();cashup();debts();reports();settings()}
+function dash(){var t=sumSales(today()),low=0,debt=0,ex=0,i;
+for(i=0;i<S().products.length;i++)if(S().products[i].stock<=S().products[i].low)low++;
+for(i=0;i<S().debts.length;i++)debt+=S().debts[i].bal;
+for(i=0;i<S().expenses.length;i++)if(S().expenses[i].date==today())ex+=S().expenses[i].amt;
+$("pDash").innerHTML='<h2>Dashboard</h2><div class="grid">'
++'<div class="card">Sales USD<div class="big">'+money(t.usd)+'</div></div>'
++'<div class="card">Sales ZiG<div class="big">ZiG '+t.zig.toFixed(2)+'</div></div>'
++'<div class="card">Profit<div class="big">'+money(t.profit)+'</div></div>'
++'<div class="card">Expenses<div class="big">'+money(ex)+'</div></div>'
++'<div class="card">Low Stock<div class="big redt">'+low+'</div></div>'
++'<div class="card">Debt Owed<div class="big">'+money(debt)+'</div></div></div>'
++'<button style="width:100%" onclick="show(&quot;pSell&quot;)">START SELLING</button>'}
+function cartTotal(){var t=0;for(var i=0;i<cart.length;i++)t+=cart[i].price*cart[i].qty;return t}
+function sell(){var q=($("q")?$("q").value:"").toLowerCase(),h='<h2>Point of Sale</h2>'
++'<input id="q" placeholder="Search product or barcode" oninput="sell()" value="'+q+'"><div class="grid">';
+for(var i=0;i<S().products.length;i++){var p=S().products[i];
+if(p.name.toLowerCase().indexOf(q)<0&&(p.barcode||"").indexOf(q)<0)continue;
+h+='<div class="prod" onclick="addCart('+i+')"><b>'+p.name+'</b><br>'+money(p.price)+' / ZiG '+p.zig+'<br><small>Stock: '+p.stock+'</small></div>'}
+h+='</div><div class="card"><h3>Cart</h3>';
+for(var j=0;j<cart.length;j++)h+='<div class="row"><span>'+cart[j].name+' x'+cart[j].qty+'</span><span>'+money(cart[j].price*cart[j].qty)
++' <button class="grey" onclick="qty('+j+',-1)">-</button><button onclick="qty('+j+',1)">+</button></span></div>';
+var tot=cartTotal(),zig=tot*db.rate;
+h+='<hr><div class="row big"><span>Total</span><span>'+money(tot)+'</span></div><p>ZiG '+zig.toFixed(2)+'</p>'
++'<select id="pay" onchange="pay=this.value"><option>Cash USD</option><option>Cash ZiG</option><option>EcoCash</option><option>Swipe</option><option>Credit</option></select>'
++'<input id="paid" type="number" placeholder="Amount paid"><input id="cust" placeholder="Customer name (for credit)">'
++'<button style="width:100%" onclick="completeSale()">COMPLETE SALE</button>'
++'<button class="red" style="width:100%" onclick="cart=[];sell()">Clear Cart</button><div id="receipt"></div></div>';
+$("pSell").innerHTML=h;if($("pay"))$("pay").value=pay}
+function addCart(i){var p=S().products[i];if(p.stock<=0){toast("Out of stock");return}
+for(var j=0;j<cart.length;j++)if(cart[j].i==i){cart[j].qty++;sell();return}
+cart.push({i:i,name:p.name,price:p.price,qty:1});sell()}
+function qty(j,d){cart[j].qty+=d;if(cart[j].qty<=0)cart.splice(j,1);sell()}
+function completeSale(){if(!cart.length){toast("Cart empty");return}
+var tot=cartTotal(),paid=Number($("paid").value||0),profit=0,items=[];
+for(var j=0;j<cart.length;j++){var p=S().products[cart[j].i];p.stock-=cart[j].qty;
+profit+=(p.price-p.cost)*cart[j].qty;items.push(cart[j].name+" x"+cart[j].qty)}
+var total=pay=="Cash ZiG"?tot*db.rate:tot;
+S().sales.push({date:today(),time:new Date().toLocaleTimeString(),total:total,usd:tot,profit:profit,pay:pay,items:items.join(", "),by:role});
+if(pay=="Credit")S().debts.push({name:$("cust").value||"Customer",phone:"",amt:tot,bal:tot,date:today(),items:items.join(", ")});
+save();var change=paid-total;
+$("receipt").innerHTML='<hr><h3>'+S().name+'</h3><p>'+items.join("<br>")+'</p><b>Total: '+(pay=="Cash ZiG"?"ZiG "+total.toFixed(2):money(total))+'</b><p>'+pay+' | Change: '+change.toFixed(2)+'</p><button class="dark" onclick="window.print()">Print</button>';
+cart=[];toast("Sale saved");var r=$("receipt").innerHTML;draw();$("receipt").innerHTML=r}
+</script>
