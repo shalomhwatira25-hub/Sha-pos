@@ -26,10 +26,10 @@ jobs:
           set -e
           unzip -o sha-pos-source.zip
           ls -la
-          echo "=== CAPACITOR CONFIG ==="
-          cat capacitor.config.* 2>/dev/null || true
+          echo "=== CLIENT AND ROUTER ==="
+          cat src/client.* src/router.* src/routes/__root.* 2>/dev/null || true
           python3 - << 'PY'
-          import glob, re
+          import glob, os, re
           for f in glob.glob('vite.config.*'):
               lines = open(f).read().splitlines()
               lines = [l for l in lines if 'netlify' not in l.lower() and 'cloudflare' not in l.lower()]
@@ -38,8 +38,35 @@ jobs:
               s = open(f).read()
               s = re.sub(r"path\s*:\s*['\"][^'\"]*['\"]\s*,?", "", s)
               open(f, 'w').write(s)
-              print("=== PATCHED CAPACITOR CONFIG ===")
-              print(s)
+          router_file = glob.glob('src/router.*')[0]
+          router_src = open(router_file).read()
+          css = glob.glob('src/*.css') + glob.glob('src/**/*.css', recursive=True)
+          css_import = ""
+          if css:
+              rel = os.path.relpath(css[0], 'src')
+              css_import = f"import './{rel}'"
+          if 'getRouter' in router_src:
+              router_import = "import { getRouter } from './router'"
+              router_expr = "getRouter()"
+          else:
+              router_import = "import { router } from './router'"
+              router_expr = "router"
+          client = f"""
+          import {{ StrictMode }} from 'react'
+          import {{ createRoot }} from 'react-dom/client'
+          import {{ RouterProvider }} from '@tanstack/react-router'
+          {router_import}
+          {css_import}
+          const router = {router_expr}
+          createRoot(document.getElementById('root')!).render(
+            <StrictMode>
+              <RouterProvider router={{router}} />
+            </StrictMode>
+          )
+          """
+          open('src/client.tsx', 'w').write(client)
+          print("=== NEW CLIENT ===")
+          print(client)
           PY
           rm -rf node_modules package-lock.json .netlify android
           npm install --legacy-peer-deps
@@ -49,6 +76,8 @@ jobs:
           cp -r dist/client/* www/
           MAIN_JS=$(ls www/assets/main-*.js | head -n 1 | sed 's|www/||')
           MAIN_CSS=$(ls www/assets/index-*.css 2>/dev/null | head -n 1 | sed 's|www/||' || true)
+          echo "MAIN_JS=$MAIN_JS MAIN_CSS=$MAIN_CSS"
+          ls -la www/assets
           cat > www/index.html << HTML
           <!doctype html>
           <html lang="en">
@@ -70,14 +99,9 @@ jobs:
           test -f dist/capacitor/index.html
           npx cap add android
           npx cap sync android
-          echo "=== FIND GRADLEW ==="
-          find . -name gradlew -not -path "./node_modules/*"
-          ls -la android
           GRADLEW=$(find . -name gradlew -not -path "./node_modules/*" | head -n 1)
           test -n "$GRADLEW"
           cd "$(dirname "$GRADLEW")"
-          pwd
-          ls -la
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
           find . -name "*.apk" -path "*outputs*"
