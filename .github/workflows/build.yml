@@ -1,53 +1,26 @@
-name: Build Android APK
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: {node-version: '24'}
       - uses: actions/setup-java@v4
-        with: {distribution: 'temurin', java-version: '21'}
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - run: |
-          set -e
-          unzip -o sha-pos-source.zip
-          python3 - << 'PY'
-          import glob,os,json,re
-          for f in glob.glob('vite.config.*'):
-           s=open(f).read();open(f,'w').write("\n".join(l for l in s.splitlines() if 'netlify' not in l.lower() and 'cloudflare' not in l.lower()))
-          for f in glob.glob('capacitor.config.*'): os.remove(f)
-          open('capacitor.config.json','w').write(json.dumps({"appId":"com.shapos.app","appName":"Sha POS","webDir":"www"}))
-          for f in glob.glob('src/**/*.css',recursive=True):
-           s=re.sub(r'(-webkit-)?backdrop-filter\s*:[^;]+;','',open(f).read());open(f,'w').write(s)
-          r=open(glob.glob('src/router.*')[0]).read()
-          css=glob.glob('src/*.css')+glob.glob('src/**/*.css',recursive=True)
-          ci=f"import './{os.path.relpath(css[0],'src')}'" if css else ""
-          ri="import {getRouter} from './router';const router=getRouter()" if 'getRouter' in r else "import {router} from './router'"
-          open('src/client.tsx','w').write(f"import {{StrictMode}} from 'react'\nimport {{createRoot}} from 'react-dom/client'\nimport {{RouterProvider}} from '@tanstack/react-router'\n{ri}\n{ci}\ncreateRoot(document.getElementById('root')!).render(<StrictMode><RouterProvider router={{router}}/></StrictMode>)")
-          PY
-          rm -rf node_modules package-lock.json .netlify android
-          npm install --legacy-peer-deps
-          npm i @zxing/library @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
-          npm run build
-          mkdir -p www && cp -r dist/client/* www/
-          JS=$(grep -l getElementById www/assets/*.js|head -1|sed 's|www/||')
-          CSS=$(ls www/assets/*.css|head -1|sed 's|www/||')
-          cat > www/index.html << HTML
-          <!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Sha POS</title><link rel="stylesheet" href="/$CSS">
-          <style>*{-webkit-tap-highlight-color:transparent!important}html,body{touch-action:manipulation!important;overscroll-behavior:none}body{user-select:none;-webkit-user-select:none}input,textarea{user-select:text!important;font-size:16px!important}button,a,[role=button],label,select{touch-action:manipulation!important;min-height:48px;min-width:48px;pointer-events:auto!important}button:active,a:active{opacity:.7!important;transform:scale(.97)!important;transition:none!important}button:focus,a:focus{outline:none!important;box-shadow:none!important}@media(hover:none){*:hover{transform:none!important;transition:none!important}}*{backdrop-filter:none!important;transition-duration:.05s!important}li,[class*=card],[class*=item]{content-visibility:auto;contain-intrinsic-size:auto 72px}img{pointer-events:none}</style>
-          <script>document.addEventListener('touchend',e=>{let b=e.target.closest&&e.target.closest('button,a');if(b)setTimeout(()=>b.blur(),50)},{passive:true,capture:true})</script>
-          </head><body><div id="root"><h2 style="padding:20px">Loading SHA POS...</h2></div><script type="module" src="/$JS"></script></body></html>
-          HTML
-          npx cap add android
-          npx cap sync android
-          sed -i 's/versionName "[^"]*"/versionName "10.0"/' android/app/build.gradle
-          cd android && chmod +x gradlew && ./gradlew assembleDebug
+          npm install -g cordova
+          cordova create app com.shapos.app "Sha POS"
+          cp index.html app/www/index.html
+          cd app
+          cordova platform add android
+          cordova build android --debug
+          cp platforms/android/app/build/outputs/apk/debug/*.apk $GITHUB_WORKSPACE/ShaPOS.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: sha-pos-debug-apk
-          path: "**/outputs/apk/debug/app-debug.apk"
-          if-no-files-found: error
+          name: ShaPOS
+          path: ShaPOS.apk
