@@ -26,19 +26,16 @@ jobs:
           set -e
           unzip -o sha-pos-source.zip
           python3 - << 'PY'
-          import glob, os, re
+          import glob, os, json
           for f in glob.glob('vite.config.*'):
               lines = open(f).read().splitlines()
               lines = [l for l in lines if 'netlify' not in l.lower() and 'cloudflare' not in l.lower()]
               open(f, 'w').write("\n".join(lines))
           for f in glob.glob('capacitor.config.*'):
-              s = open(f).read()
-              print("BEFORE CONFIG:", s)
-              s = re.sub(r"server\s*:\s*\{[^}]*\}\s*,?", "", s, flags=re.S)
-              s = re.sub(r"url\s*:\s*['\"]https?://[^'\"]*['\"]\s*,?", "", s)
-              s = re.sub(r"path\s*:\s*['\"][^'\"]*['\"]\s*,?", "", s)
-              open(f, 'w').write(s)
-              print("AFTER CONFIG:", s)
+              os.remove(f)
+          config = {"appId": "com.shapos.app", "appName": "Sha POS", "webDir": "www"}
+          open('capacitor.config.json', 'w').write(json.dumps(config))
+          print("NEW CONFIG:", config)
           router_src = open(glob.glob('src/router.*')[0]).read()
           css = glob.glob('src/*.css') + glob.glob('src/**/*.css', recursive=True)
           css_import = f"import './{os.path.relpath(css[0], 'src')}'" if css else ""
@@ -70,9 +67,6 @@ jobs:
           npm run build
           mkdir -p www
           cp -r dist/client/* www/
-          echo "=== JS FILES WITH getElementById ==="
-          grep -l "getElementById" www/assets/*.js || true
-          ls -la www/assets
           MAIN_JS=$(grep -l "getElementById" www/assets/*.js | head -n 1 | sed 's|www/||')
           if [ -z "$MAIN_JS" ]; then MAIN_JS=$(ls www/assets/main-*.js | head -n 1 | sed 's|www/||'); fi
           MAIN_CSS=$(ls www/assets/*.css 2>/dev/null | head -n 1 | sed 's|www/||' || true)
@@ -102,18 +96,15 @@ jobs:
           </head>
           <body>
           <div id="root"><h2 style="padding:20px">Loading SHA POS...</h2></div>
-          <script type="module" src="/$MAIN_JS" onerror="document.body.innerHTML='<pre style=padding:20px;color:red>SCRIPT LOAD FAILED /$MAIN_JS</pre>'"></script>
+          <script type="module" src="/$MAIN_JS"></script>
           </body>
           </html>
           HTML
-          mkdir -p dist/capacitor
-          cp -r www/* dist/capacitor/
           npx cap add android
           npx cap sync android
-          echo "=== CAPACITOR ANDROID CONFIG ==="
-          cat android/app/src/main/assets/capacitor.config.json || true
-          GRADLEW=$(find . -name gradlew -not -path "./node_modules/*" | head -n 1)
-          cd "$(dirname "$GRADLEW")"
+          sed -i 's/versionName "[^"]*"/versionName "9.9"/' android/app/build.gradle
+          cat android/app/src/main/assets/capacitor.config.json
+          cd android
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
 
