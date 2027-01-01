@@ -41,7 +41,6 @@ jobs:
           cp -r dist/client/* www/
           MAIN_JS=$(ls www/assets/main-*.js | head -n 1 | sed 's|www/||')
           MAIN_CSS=$(ls www/assets/index-*.css 2>/dev/null | head -n 1 | sed 's|www/||' || true)
-          echo "MAIN_JS=$MAIN_JS MAIN_CSS=$MAIN_CSS"
           cat > www/index.html << HTML
           <!doctype html>
           <html lang="en">
@@ -58,13 +57,12 @@ jobs:
           </body>
           </html>
           HTML
-          cat www/index.html
           mkdir -p dist/capacitor
           cp -r www/* dist/capacitor/
-          ls -la dist/capacitor
           test -f dist/capacitor/index.html
-          if [ ! -d android ]; then npx cap add android; fi
+          if [ ! -f android/gradlew ]; then rm -rf android; npx cap add android; fi
           npx cap sync android
+          ls -la android
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           cd android
           chmod +x gradlew
