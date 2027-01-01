@@ -16,7 +16,8 @@ jobs:
           npm install -g yarn
           yarn install
           yarn add @capacitor/core @capacitor/cli @capacitor/android
-          sed -i "s/tanstackStart()/tanstackStart({spa:{enabled:true}})/" vite.config.*
+          ls -a
+          sed -i "s/tanstackStart()/tanstackStart({spa:{enabled:true}})/" vite.config.* || true
           yarn build
           ls dist/client
           npx cap init Shalom com.shalom.app --web-dir=dist/client
