@@ -25,7 +25,8 @@ jobs:
       - run: |
           unzip -o sha-pos-source.zip
           ls -la
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          rm -rf node_modules package-lock.json
+          npm install --legacy-peer-deps
           npm run build
           ls -la
           mkdir -p www
