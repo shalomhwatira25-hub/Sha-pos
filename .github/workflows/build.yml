@@ -26,7 +26,7 @@ jobs:
           set -e
           unzip -o sha-pos-source.zip
           python3 - << 'PY'
-          import glob, os, json
+          import glob, os, json, re
           for f in glob.glob('vite.config.*'):
               lines = open(f).read().splitlines()
               lines = [l for l in lines if 'netlify' not in l.lower() and 'cloudflare' not in l.lower()]
@@ -35,7 +35,12 @@ jobs:
               os.remove(f)
           config = {"appId": "com.shapos.app", "appName": "Sha POS", "webDir": "www"}
           open('capacitor.config.json', 'w').write(json.dumps(config))
-          print("NEW CONFIG:", config)
+          # Remove sticky hover / heavy effects from source CSS
+          for f in glob.glob('src/**/*.css', recursive=True):
+              s = open(f).read()
+              s = re.sub(r'backdrop-filter\s*:[^;]+;', '', s)
+              s = re.sub(r'-webkit-backdrop-filter\s*:[^;]+;', '', s)
+              open(f, 'w').write(s)
           router_src = open(glob.glob('src/router.*')[0]).read()
           css = glob.glob('src/*.css') + glob.glob('src/**/*.css', recursive=True)
           css_import = f"import './{os.path.relpath(css[0], 'src')}'" if css else ""
@@ -59,7 +64,6 @@ jobs:
           )
           """
           open('src/client.tsx', 'w').write(client)
-          print(client)
           PY
           rm -rf node_modules package-lock.json .netlify android
           npm install --legacy-peer-deps
@@ -70,46 +74,24 @@ jobs:
           MAIN_JS=$(grep -l "getElementById" www/assets/*.js | head -n 1 | sed 's|www/||')
           if [ -z "$MAIN_JS" ]; then MAIN_JS=$(ls www/assets/main-*.js | head -n 1 | sed 's|www/||'); fi
           MAIN_CSS=$(ls www/assets/*.css 2>/dev/null | head -n 1 | sed 's|www/||' || true)
-          echo "USING MAIN_JS=$MAIN_JS MAIN_CSS=$MAIN_CSS"
           cat > www/index.html << HTML
           <!doctype html>
           <html lang="en">
           <head>
           <meta charset="UTF-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
           <title>Sha POS</title>
           <link rel="stylesheet" href="/$MAIN_CSS" />
-          <script>
-          window.onerror = function(m, s, l) {
-            document.body.innerHTML = '<pre style="white-space:pre-wrap;padding:20px;color:red;font-size:16px">ERROR: ' + m + '\n' + s + ':' + l + '</pre>';
-          };
-          window.onunhandledrejection = function(e) {
-            document.body.innerHTML = '<pre style="white-space:pre-wrap;padding:20px;color:red;font-size:16px">PROMISE ERROR: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason) + '</pre>';
-          };
-          setTimeout(function() {
-            var r = document.getElementById('root');
-            if (r && r.textContent.indexOf('Loading SHA POS') !== -1) {
-              r.innerHTML = '<pre style="white-space:pre-wrap;padding:20px;color:orange;font-size:16px">JS DID NOT START\nScript: /$MAIN_JS</pre>';
-            }
-          }, 6000);
-          </script>
-          </head>
-          <body>
-          <div id="root"><h2 style="padding:20px">Loading SHA POS...</h2></div>
-          <script type="module" src="/$MAIN_JS"></script>
-          </body>
-          </html>
-          HTML
-          npx cap add android
-          npx cap sync android
-          sed -i 's/versionName "[^"]*"/versionName "9.9"/' android/app/build.gradle
-          cat android/app/src/main/assets/capacitor.config.json
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sha-pos-debug-apk
-          path: "**/outputs/apk/debug/app-debug.apk"
-          if-no-files-found: error
+          <style>
+          *{-webkit-tap-highlight-color:transparent!important;box-sizing:border-box}
+          html,body{touch-action:manipulation!important;overscroll-behavior:none;-webkit-overflow-scrolling:touch}
+          body{user-select:none;-webkit-user-select:none}
+          input,textarea{user-select:text!important;-webkit-user-select:text!important;font-size:16px!important}
+          button,a,[role="button"],[role="tab"],label,select{touch-action:manipulation!important;cursor:pointer!important;min-height:48px;min-width:48px;pointer-events:auto!important}
+          button:active,a:active,[role="button"]:active{opacity:.7!important;transform:scale(.97)!important;transition:none!important}
+          button:focus,a:focus,[role="button"]:focus{outline:none!important;box-shadow:none!important}
+          @media (hover:none){
+            *:hover{transform:none!important;transition:none!important;box-shadow:inherit!important}
+          }
+          *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition-duration:.05s!important}
+          li,[class*="card"],
