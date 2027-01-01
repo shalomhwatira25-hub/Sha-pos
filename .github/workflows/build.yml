@@ -25,9 +25,6 @@ jobs:
       - run: |
           set -e
           unzip -o sha-pos-source.zip
-          ls -la
-          echo "=== CLIENT AND ROUTER ==="
-          cat src/client.* src/router.* src/routes/__root.* 2>/dev/null || true
           python3 - << 'PY'
           import glob, os, re
           for f in glob.glob('vite.config.*'):
@@ -38,13 +35,9 @@ jobs:
               s = open(f).read()
               s = re.sub(r"path\s*:\s*['\"][^'\"]*['\"]\s*,?", "", s)
               open(f, 'w').write(s)
-          router_file = glob.glob('src/router.*')[0]
-          router_src = open(router_file).read()
+          router_src = open(glob.glob('src/router.*')[0]).read()
           css = glob.glob('src/*.css') + glob.glob('src/**/*.css', recursive=True)
-          css_import = ""
-          if css:
-              rel = os.path.relpath(css[0], 'src')
-              css_import = f"import './{rel}'"
+          css_import = f"import './{os.path.relpath(css[0], 'src')}'" if css else ""
           if 'getRouter' in router_src:
               router_import = "import { getRouter } from './router'"
               router_expr = "getRouter()"
@@ -65,7 +58,6 @@ jobs:
           )
           """
           open('src/client.tsx', 'w').write(client)
-          print("=== NEW CLIENT ===")
           print(client)
           PY
           rm -rf node_modules package-lock.json .netlify android
@@ -76,7 +68,6 @@ jobs:
           cp -r dist/client/* www/
           MAIN_JS=$(ls www/assets/main-*.js | head -n 1 | sed 's|www/||')
           MAIN_CSS=$(ls www/assets/index-*.css 2>/dev/null | head -n 1 | sed 's|www/||' || true)
-          echo "MAIN_JS=$MAIN_JS MAIN_CSS=$MAIN_CSS"
           ls -la www/assets
           cat > www/index.html << HTML
           <!doctype html>
@@ -85,26 +76,30 @@ jobs:
           <meta charset="UTF-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
           <title>Sha POS</title>
-          <link rel="manifest" href="/manifest.webmanifest" />
           <link rel="stylesheet" href="/$MAIN_CSS" />
+          <script>
+          window.onerror = function(m, s, l) {
+            document.body.innerHTML = '<pre style="white-space:pre-wrap;padding:20px;color:red;font-size:16px">ERROR: ' + m + '\n' + s + ':' + l + '</pre>';
+          };
+          window.onunhandledrejection = function(e) {
+            document.body.innerHTML = '<pre style="white-space:pre-wrap;padding:20px;color:red;font-size:16px">PROMISE ERROR: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason) + '</pre>';
+          };
+          </script>
           </head>
           <body>
-          <div id="root"></div>
+          <div id="root"><h2 style="padding:20px">Loading SHA POS...</h2></div>
           <script type="module" src="/$MAIN_JS"></script>
           </body>
           </html>
           HTML
           mkdir -p dist/capacitor
           cp -r www/* dist/capacitor/
-          test -f dist/capacitor/index.html
           npx cap add android
           npx cap sync android
           GRADLEW=$(find . -name gradlew -not -path "./node_modules/*" | head -n 1)
-          test -n "$GRADLEW"
           cd "$(dirname "$GRADLEW")"
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
-          find . -name "*.apk" -path "*outputs*"
 
       - uses: actions/upload-artifact@v4
         with:
