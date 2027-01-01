@@ -15,6 +15,7 @@ jobs:
       - run: |
           npm install -g cordova
           cordova create app com.shapos.app "Sha POS"
+          sed -i "s/;show('pSell')//g" index.html
           cp index.html app/www/index.html
           cd app
           cordova platform add android
